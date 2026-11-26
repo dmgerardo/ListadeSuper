@@ -20,6 +20,13 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **Prompt para una app nueva** (`PROMPT_NUEVA_APP.md`, sin cambio de versión de la app): reglas, estándares y,
+  en los Anexos A/B, el código real de la infraestructura (firebase.json, sw.js, db.js, auth.js, render-utils.js,
+  CSS base, scripts, workflow, mock, contraste, reglas...). Se genera con `scripts/prompt-nueva-app/armar.py`
+  (prosa en `prosa.md`). Verificado extrayendo los anexos a una carpeta limpia: sintaxis, contraste (68 parejas, 0
+  fallas), generador de reglas + 3 pruebas en el emulador, prueba de navegador del esqueleto en 3 anchos (sin errores de
+  CSP) y el hook de versión. Eso encontró un fallo real (`generar-iconos.py` asumía que `icons/` existía), ya corregido.
+  **NO probado:** que una sesión nueva de Claude Code lo siga bien de punta a punta, ni el despliegue real a Firebase.
 - **v27 — consola "Comandos"** (`js/vista-comandos.js`; lógica en `logica-articulos.js`:
   `parsearComandos`, `planificarComandos`, `generarPromptComandos`). Botón "Comandos" en Artículos:
   (1) "Copiar prompt para Claude" deja en el portapapeles la sintaxis + pasillos + catálogo de la lista
