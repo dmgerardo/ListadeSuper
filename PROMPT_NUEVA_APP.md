@@ -492,8 +492,30 @@ firebase.initializeApp(FIREBASE_CONFIG);
 
 // firebase.initializeApp() ya se llamó en firebase-config.js (antes de auth.js).
 var _bd = null;
+
+// Modo de conexión compatible (long polling en vez de WebSocket). Hay redes/iPhones donde el
+// WebSocket a firebaseio.com se queda colgado (el SDK espera 30 s antes de probar el camino
+// alterno) y la app no lee nada. Se activa solo (version.js lo detecta y lo guarda) o a mano
+// abriendo cualquier página con ?conexion=lp ; ?conexion=auto lo apaga.
+function _modoLongPolling() {
+  try {
+    var q = new URLSearchParams(window.location.search).get("conexion");
+    if (q === "lp") localStorage.setItem("conexionLP", "1");
+    else if (q === "auto") localStorage.removeItem("conexionLP");
+    return localStorage.getItem("conexionLP") === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
 function _baseDatos() {
-  if (!_bd) _bd = firebase.database();
+  if (!_bd) {
+    _bd = firebase.database();
+    // Debe llamarse ANTES del primer ref()/escucha (el SDK lo exige).
+    if (_modoLongPolling()) {
+      try { _bd.INTERNAL.forceLongPolling(); } catch (e) {}
+    }
+  }
   return _bd;
 }
 
@@ -1359,9 +1381,41 @@ Guardián de arranque: se carga PRIMERO en cada página (justo tras `<div id="ap
     var punto = boton.querySelector(".punto-estado");
     boton.addEventListener("click", forzarActualizacion);
 
+    // Conexión REAL con la base (.info/connected). navigator.onLine solo dice si hay red: en un
+    // iPhone con la red filtrada (VPN, Relay privado, bloqueador) el punto salía verde y la app no
+    // podía leer nada. Se da 8 s de gracia al arranque antes de marcarlo como caído.
+    var servidorConectado = null;
+    var desdeArranque = Date.now();
+    function sinServidor() {
+      return servidorConectado === false && Date.now() - desdeArranque > 8000;
+    }
+    try {
+      if (typeof firebase !== "undefined" && firebase.database) {
+        firebase.database().ref(".info/connected").on("value", function (snap) {
+          servidorConectado = snap.val() === true;
+          actualizar();
+          if (!servidorConectado) {
+            setTimeout(actualizar, 8100);
+            setTimeout(function () { if (servidorConectado === false && navigator.onLine) pasarAModoCompatible(); }, 10000);
+          }
+        });
+      }
+    } catch (e) {}
+
+    // Si en 10 s no hay conexión con la base y hay red, se prueba UNA vez con long polling (se
+    // recuerda en localStorage; tocar la versión o abrir ?conexion=auto lo vuelve a automático).
+    function pasarAModoCompatible() {
+      try {
+        if (localStorage.getItem("conexionLP") === "1" || sessionStorage.getItem("lpIntentado")) return;
+        sessionStorage.setItem("lpIntentado", "1");
+        localStorage.setItem("conexionLP", "1");
+        window.location.reload();
+      } catch (e) {}
+    }
+
     function actualizar() {
-      var enLinea = navigator.onLine;
-      var estado = enLinea ? "En línea" : "Sin conexión";
+      var enLinea = navigator.onLine && !sinServidor();
+      var estado = !navigator.onLine ? "Sin conexión" : sinServidor() ? "Sin conexión con el servidor" : "En línea";
       punto.classList.toggle("punto-estado-sin-conexion", !enLinea);
       boton.title = estado + " · v" + APP_VERSION + " · tocar para forzar actualización";
       boton.setAttribute("aria-label", estado + ". Versión " + APP_VERSION + ", tocar para forzar actualización");
@@ -1372,6 +1426,10 @@ Guardián de arranque: se carga PRIMERO en cada página (justo tras `<div id="ap
   }
 
   async function forzarActualizacion() {
+    try {
+      localStorage.removeItem("conexionLP");
+      sessionStorage.removeItem("lpIntentado");
+    } catch (e) {}
     try {
       if ("serviceWorker" in navigator) {
         var registros = await navigator.serviceWorker.getRegistrations();
@@ -2945,6 +3003,8 @@ Reemplaza al SDK de Firebase en las pruebas del navegador: Auth con un usuario f
     },
     sembrar: function (datos) { arbol = clonar(datos) || {}; notificar(); }
   };
+  // firebase.database().INTERNAL.forceLongPolling() del SDK real (db.js lo usa en el modo compatible).
+  bd.INTERNAL = { forceLongPolling: function () { window.__LP = true; } };
   window.firebase = {
     initializeApp: function () {},
     auth: Object.assign(function () { return auth; }, { GoogleAuthProvider: function () {} }),

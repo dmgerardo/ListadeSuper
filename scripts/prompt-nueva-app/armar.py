@@ -117,7 +117,7 @@ A.append(bloque("`js/render-utils.js`", "javascript", leer("js/render-utils.js")
 A.append(bloque("`js/arranque.js`", "javascript", leer("js/arranque.js"),
   "Guardián de arranque: se carga PRIMERO en cada página (justo tras `<div id=\"app\">`). Si `#app` queda vacío (el SDK de Firebase no cargó, un script falló o el login no respondió en 12 s) muestra el motivo y los botones Reintentar / Limpiar caché, en vez de una página en blanco (en la app anclada del iPhone no hay consola). No lo quites. Usa la clase `.diagnostico-arranque` del CSS base."))
 A.append(bloque("`js/version.js`", "javascript", leer("js/version.js")))
-A.append(bloque("`js/app-version.js`", "javascript", leer("js/app-version.js").replace('"27"', '"1"'),
+A.append(bloque("`js/app-version.js`", "javascript", re.sub(r'APP_VERSION = "\d+"', 'APP_VERSION = "1"', leer("js/app-version.js")),
   "Lo sube solo el hook de git (ver `scripts/bump-version.py`). Empieza en 1."))
 
 sw = leer("sw.js")
@@ -141,7 +141,7 @@ sw = re.sub(r"const ARCHIVOS_APP_SHELL = \[.*?\n\];", """const ARCHIVOS_APP_SHEL
   "/icons/icon-512.png"
   // <<CAMBIAR: agrega aquí CADA .html, .js y .css nuevo (y /js/roles.js si lo creas)>>
 ];""", sw, flags=re.S)
-sw = sw.replace('const APP_VERSION = "27";', 'const APP_VERSION = "1";')
+sw = re.sub(r'const APP_VERSION = "\d+";', 'const APP_VERSION = "1";', sw)
 assert 'APP_VERSION = "1"' in sw and "/js/vista-articulos.js" not in sw
 A.append(bloque("`sw.js`", "javascript", sw, "Solo cambió la lista `ARCHIVOS_APP_SHELL` (la tuya empieza mínima). Tiene tres correcciones de producción que no debes quitar: `cache: \"reload\"` en `install`, un `?v=` ajeno va directo a la red, y `clone()` ANTES de devolver la respuesta."))
 
@@ -169,12 +169,12 @@ A.append(bloque("`manifest.json`", "json", json.dumps(mf, indent=2, ensure_ascii
   "`background_color` y `theme_color` son los tokens `--color-fondo` y `--color-primario` en claro; si cambias la paleta, cámbialos también aquí y en el `<meta name=\"theme-color\">`."))
 
 # index.html
-ix = leer("index.html")
+ix = re.sub(r'\?v=\d+', '?v=@V@', leer("index.html"))
 ix = ix.replace("<title>ListadeCompras — Mis listas</title>", "<title><<CAMBIAR: nombre visible>></title>")
-for s in ['<script src="js/catalogo-categorias.js?v=27"></script>\n', '<script src="js/logica-articulos.js?v=27"></script>\n', '<script src="js/vista-listas.js?v=27"></script>\n']:
+for s in ['<script src="js/catalogo-categorias.js?v=@V@"></script>\n', '<script src="js/logica-articulos.js?v=@V@"></script>\n', '<script src="js/vista-listas.js?v=@V@"></script>\n']:
     ix = reemplazar(ix, s, "")
-ix = reemplazar(ix, '<script src="js/app-version.js?v=27"></script>', '<!-- <<CAMBIAR: aquí van catálogos, lógica pura y vistas de la app (antes de app-version.js) -->\n<script src="js/app-version.js?v=27"></script>')
-ix = ix.replace("?v=27", "?v=1")
+ix = reemplazar(ix, '<script src="js/app-version.js?v=@V@"></script>', '<!-- <<CAMBIAR: aquí van catálogos, lógica pura y vistas de la app (antes de app-version.js) -->\n<script src="js/app-version.js?v=@V@"></script>')
+ix = ix.replace("?v=@V@", "?v=1")
 A.append(bloque("`index.html`", "html", ix,
   "Plantilla de TODAS las páginas: mismo `<head>`, mismas fuentes, mismo orden de carga (§3.2). Sin scripts ni estilos inline. Quita `js/roles.js` si no hay roles. Una pantalla con Storage agrega `firebase-storage-compat.js` solo en su HTML."))
 
