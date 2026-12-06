@@ -20,6 +20,13 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **v30 — diagnóstico de conexión con la base**: la captura de v29 mostró "sin respuesta en 10 s leyendo
+  invitaciones/…" en el iPhone afectado. Lectura: la tarjeta "Revisando" solo salió porque el rol venía de la caché
+  local (localStorage), no del servidor ⇒ ese dispositivo NO logra abrir la conexión con Realtime Database
+  (firebaseio.com), aunque el login (Auth) sí funciona. **Causa de red NO confirmada** (VPN, Relay privado, filtro de
+  contenido, red). `version.js`: el punto de la barra ahora usa `.info/connected` (rojo si el servidor no responde
+  tras 8 s); `pagina-unirse.js` lo dice en el aviso. Prueba pendiente en el iPhone: abrir
+  https://pilo-compras-default-rtdb.firebaseio.com/.json en Safari (debe mostrar "Permission denied").
 - **v29 — invitación atascada en "Revisando la invitación…" (iPhone)**: tras reinstalar la app y reenviar la liga,
   `unirse.html` se quedó en esa tarjeta (captura del usuario, v28). **Causa NO confirmada**: las reglas permiten leer
   `invitaciones/$codigo` y `listasDeUsuario/$uid` a cualquier sesión, y un error mostraría otra tarjeta, así que lo

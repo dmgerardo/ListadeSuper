@@ -12,9 +12,27 @@
     var punto = boton.querySelector(".punto-estado");
     boton.addEventListener("click", forzarActualizacion);
 
+    // Conexión REAL con la base (.info/connected). navigator.onLine solo dice si hay red: en un
+    // iPhone con la red filtrada (VPN, Relay privado, bloqueador) el punto salía verde y la app no
+    // podía leer nada. Se da 8 s de gracia al arranque antes de marcarlo como caído.
+    var servidorConectado = null;
+    var desdeArranque = Date.now();
+    function sinServidor() {
+      return servidorConectado === false && Date.now() - desdeArranque > 8000;
+    }
+    try {
+      if (typeof firebase !== "undefined" && firebase.database) {
+        firebase.database().ref(".info/connected").on("value", function (snap) {
+          servidorConectado = snap.val() === true;
+          actualizar();
+          if (!servidorConectado) setTimeout(actualizar, 8100);
+        });
+      }
+    } catch (e) {}
+
     function actualizar() {
-      var enLinea = navigator.onLine;
-      var estado = enLinea ? "En línea" : "Sin conexión";
+      var enLinea = navigator.onLine && !sinServidor();
+      var estado = !navigator.onLine ? "Sin conexión" : sinServidor() ? "Sin conexión con el servidor" : "En línea";
       punto.classList.toggle("punto-estado-sin-conexion", !enLinea);
       boton.title = estado + " · v" + APP_VERSION + " · tocar para forzar actualización";
       boton.setAttribute("aria-label", estado + ". Versión " + APP_VERSION + ", tocar para forzar actualización");

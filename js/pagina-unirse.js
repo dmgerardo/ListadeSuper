@@ -93,7 +93,9 @@
     }).catch(function (e) {
       console.error(e);
       var motivo = String((e && (e.code ? e.code + ": " : "") + (e.message || "")) || "").replace(/\/invitaciones\/[A-Za-z0-9_-]+/, "/invitaciones/…").slice(0, 200);
-      tarjeta("x", "No se pudo leer la invitación", "Revisa tu conexión e inténtalo otra vez." +
+      tarjeta("x", "No se pudo leer la invitación", (/sin respuesta/.test(motivo)
+          ? "Este dispositivo no logra comunicarse con el servidor de datos (firebaseio.com). Prueba con otra red (datos móviles o Wi-Fi), sin VPN, Relay privado de iCloud ni bloqueadores de contenido."
+          : "Revisa tu conexión e inténtalo otra vez.") +
         (motivo ? '<br><span class="texto-suave">' + esc(motivo) + "</span>" : ""),
         '<a class="btn" href="' + esc(window.location.pathname + window.location.search) + '">Reintentar</a>');
     });
