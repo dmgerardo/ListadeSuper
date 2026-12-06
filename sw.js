@@ -15,6 +15,7 @@ const ARCHIVOS_APP_SHELL = [
   "/manifest.json",
   "/css/estilos.css",
   "/js/tema.js",
+  "/js/arranque.js",
   "/js/firebase-config.js",
   "/js/db.js",
   "/js/auth.js",

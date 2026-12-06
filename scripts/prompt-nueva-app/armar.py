@@ -65,16 +65,29 @@ A.append(bloque("`js/firebase-config.js`", "javascript", fc,
   "El `authDomain` solo coincide con el dominio de la app cuando es de Hosting (por qué: §5.1). Si usas dominio propio, agrégalo en la condición."))
 A.append(bloque("`js/db.js`", "javascript", leer("js/db.js")))
 au = leer("js/auth.js")
-au = reemplazar(au, """    // Perfil y rol (invitado si es la primera vez) antes de mostrar nada: las reglas exigen
-    // roles/{uid} para casi todo. asegurarRol vive en roles.js (se carga después, pero esto
-    // corre ya con todos los scripts cargados).
+au = reemplazar(au, """    // Con tiempo límite: si la base no responde (red lenta o bloqueada en iOS), antes el callback
+    // nunca se llamaba y la app se quedaba en blanco. La UI ya sabe vivir con rol/perfil tardíos.
+    var avisado = false;
+    function avisar() {
+      if (avisado) return;
+      avisado = true;
+      cb(usuario);
+    }
+    var limite = setTimeout(avisar, 8000);
     _crearOActualizarPerfil(usuario)
       .catch(function () {})
       .then(function () {
         return asegurarRol(usuario);
-      })""", """    // Perfil y, si la app usa roles (roles.js), el rol (invitado si es la primera vez) antes
-    // de mostrar nada: las reglas exigen roles/{uid} para casi todo. asegurarRol vive en roles.js
-    // (se carga después, pero esto corre ya con todos los scripts cargados). Sin roles.js, se omite.
+      })""", """    // Con tiempo límite: si la base no responde (red lenta o bloqueada en iOS), antes el callback
+    // nunca se llamaba y la app se quedaba en blanco. La UI ya sabe vivir con rol/perfil tardíos.
+    // Si la app usa roles (roles.js), aquí se asegura el rol; sin roles.js, se omite.
+    var avisado = false;
+    function avisar() {
+      if (avisado) return;
+      avisado = true;
+      cb(usuario);
+    }
+    var limite = setTimeout(avisar, 8000);
     _crearOActualizarPerfil(usuario)
       .catch(function () {})
       .then(function () {
@@ -101,6 +114,8 @@ A.append(bloque("`js/iconos.js`", "javascript", ic_txt,
   "Subconjunto de los íconos originales (los SVG son los oficiales de Lucide, sin cambios). Para más íconos: `npm pack lucide-static@1.52.0`, abre el `.svg` de `icons/<nombre>.svg` y copia SOLO su contenido interior como una línea más de `ICONOS_LUCIDE`. Nunca escribas un ícono a mano. El ícono `shopping-cart` de la pantalla de bienvenida es de ejemplo: cámbialo por uno acorde a la app."))
 A.append(bloque("`js/render-utils.js`", "javascript", leer("js/render-utils.js"),
   "Incluye `esc`, `urlSegura`, `formatoMoneda`, `abrirModal`, `confirmarCierreConCambios`, `mostrarToast`, la barra inferior flotante y el menú de cuenta. El menú de cuenta enlaza `usuarios.html` solo para un administrador (si no usas roles, ese enlace nunca aparece). Los textos que mencionen listas o artículos son del ejemplo."))
+A.append(bloque("`js/arranque.js`", "javascript", leer("js/arranque.js"),
+  "Guardián de arranque: se carga PRIMERO en cada página (justo tras `<div id=\"app\">`). Si `#app` queda vacío (el SDK de Firebase no cargó, un script falló o el login no respondió en 12 s) muestra el motivo y los botones Reintentar / Limpiar caché, en vez de una página en blanco (en la app anclada del iPhone no hay consola). No lo quites. Usa la clase `.diagnostico-arranque` del CSS base."))
 A.append(bloque("`js/version.js`", "javascript", leer("js/version.js")))
 A.append(bloque("`js/app-version.js`", "javascript", leer("js/app-version.js").replace('"27"', '"1"'),
   "Lo sube solo el hook de git (ver `scripts/bump-version.py`). Empieza en 1."))
@@ -113,6 +128,7 @@ sw = re.sub(r"const ARCHIVOS_APP_SHELL = \[.*?\n\];", """const ARCHIVOS_APP_SHEL
   "/manifest.json",
   "/css/estilos.css",
   "/js/tema.js",
+  "/js/arranque.js",
   "/js/firebase-config.js",
   "/js/db.js",
   "/js/auth.js",
@@ -189,7 +205,8 @@ def rango(a, b):  # 1-indexado inclusivo
     return css[a - 1:b]
 tokens = [l for l in rango(1, 118) if "pasillo" not in l.lower() and "alto-indice" not in l]
 tokens = [l.replace("ListadeCompras — dirección visual", "<<CAMBIAR: app>> — dirección visual") for l in tokens]
-partes = tokens + rango(119, 470) + [""] + rango(857, 878) + [""] + rango(897, 909) + [""] + rango(1047, 1056)
+iarr = next(i for i, l in enumerate(css) if "Pantalla de fallo de arranque" in l)
+partes = tokens + rango(119, 470) + [""] + rango(857, 878) + [""] + rango(897, 909) + [""] + rango(1047, 1056) + [""] + css[iarr:]
 css_txt = "\n".join(partes) + "\n"
 css_txt = css_txt.replace("30 px en encabezados de pasillo", "30 px en encabezados de sección")
 assert css_txt.count("{") == css_txt.count("}"), "llaves desbalanceadas"

@@ -20,6 +20,15 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **v28 — página en blanco en iPhone (app anclada)**: reporte de un iPhone que solo mostraba la barra con la versión.
+  **Causa NO confirmada** (no se pudo reproducir; en el iPhone del usuario funciona). La hipótesis que encaja con el
+  síntoma: `#app` queda vacío porque el SDK de Firebase (gstatic.com, nunca cacheado por el SW) no cargó, o porque el
+  login/lectura de perfil nunca respondió; la barra de versión sí pinta porque no depende de Firebase. Cambios:
+  `js/arranque.js` (guardián, primer script de index/lista/usuarios/unirse: pantalla con el motivo + los errores
+  capturados + Reintentar / Limpiar caché) y `requerirSesion` con tiempo límite de 8 s en perfil/rol. Prueba nueva
+  `pruebas/e2e/arranque.js`. **Siguiente paso:** pedir a esa persona una captura de la pantalla de aviso (trae el motivo).
+  Nota: `flujo-compra.js` falla en esta sesión en "título justo debajo del índice" (14b, 390 px) también SIN estos
+  cambios; no está relacionado, pendiente de investigar.
 - **Prompt para una app nueva** (`PROMPT_NUEVA_APP.md`, sin cambio de versión de la app): reglas, estándares y,
   en los Anexos A/B, el código real de la infraestructura (firebase.json, sw.js, db.js, auth.js, render-utils.js,
   CSS base, scripts, workflow, mock, contraste, reglas...). Se genera con `scripts/prompt-nueva-app/armar.py`

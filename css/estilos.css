@@ -1164,3 +1164,18 @@ code { font-size: 0.9em; background: var(--color-segmento); padding: 0 4px; bord
 .lista-comandos li { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
 .lista-comandos li + li { box-shadow: inset 0 1px 0 var(--color-fondo); }
 .texto-comando { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Pantalla de fallo de arranque (js/arranque.js) */
+.diagnostico-arranque {
+  margin: 8px 0;
+  padding: 10px 12px;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: var(--color-fondo);
+  border-radius: 12px;
+  color: var(--color-texto);
+  font-size: 12px;
+}

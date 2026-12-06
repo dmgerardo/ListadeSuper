@@ -161,6 +161,7 @@ Ver `PROYECTO_INICIAL.md` §2 para el árbol completo. Resumen de lo ya creado (
 | `js/coordinacion.js` | Registro de actividad (24 h), avisos de lo que marcan otros, hoja "Actividad" |
 | `js/pagina-unirse.js` + `unirse.html` | Aceptar una invitación (`unirse.html?codigo=…`) |
 | `scripts/generar-reglas.py` | Genera `database.rules.json` |
+| `js/arranque.js` | Guardián de arranque, PRIMER script de cada página: si `#app` queda vacío (Firebase no cargó, error de script o login sin respuesta en 12 s) muestra el motivo y Reintentar / Limpiar caché, en vez de página en blanco |
 | `js/pagina-inicio.js` | Script de arranque de `index.html` (bienvenida o "Mis listas") |
 | `js/pagina-lista.js` | Script de arranque de `lista.html` (pestañas de la barra + `montarVistaArticulos`) |
 | `js/version.js` | Estado de conexión + versión en la barra inferior (tocar = forzar actualización) y registro del Service Worker |

@@ -65,6 +65,15 @@ function requerirSesion(cb) {
     // Perfil y rol (invitado si es la primera vez) antes de mostrar nada: las reglas exigen
     // roles/{uid} para casi todo. asegurarRol vive en roles.js (se carga después, pero esto
     // corre ya con todos los scripts cargados).
+    // Con tiempo límite: si la base no responde (red lenta o bloqueada en iOS), antes el callback
+    // nunca se llamaba y la app se quedaba en blanco. La UI ya sabe vivir con rol/perfil tardíos.
+    var avisado = false;
+    function avisar() {
+      if (avisado) return;
+      avisado = true;
+      cb(usuario);
+    }
+    var limite = setTimeout(avisar, 8000);
     _crearOActualizarPerfil(usuario)
       .catch(function () {})
       .then(function () {
@@ -74,7 +83,8 @@ function requerirSesion(cb) {
         console.error("No se pudo registrar el rol", e);
       })
       .then(function () {
-        cb(usuario);
+        clearTimeout(limite);
+        avisar();
       });
   });
 }
