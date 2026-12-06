@@ -20,6 +20,14 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **v31 — modo de conexión compatible (long polling)**: con v30 el iPhone afectado abre
+  `https://pilo-compras-default-rtdb.firebaseio.com/.json` ("Permission denied" ⇒ el host sí es alcanzable por HTTPS) y
+  aun así la app no lee (misma tarjeta, también tras cambiar de red). Hipótesis (NO confirmada): el WebSocket se queda
+  colgado y el SDK espera 30 s (`3e4` en firebase-database-compat 10.14.1) antes de usar el camino alterno.
+  `db.js`: si `localStorage.conexionLP === "1"` llama `firebase.database().INTERNAL.forceLongPolling()` (existe en el
+  compat 10.14.1; debe ir antes del primer ref). `version.js`: si en 10 s no hay `.info/connected` y hay red, lo activa
+  UNA vez y recarga; tocar la versión lo desactiva. A mano: `?conexion=lp` / `?conexion=auto`.
+  **Siguiente paso:** que esa persona abra la liga con `&conexion=lp` y reporte; si tampoco, la causa es otra.
 - **v30 — diagnóstico de conexión con la base**: la captura de v29 mostró "sin respuesta en 10 s leyendo
   invitaciones/…" en el iPhone afectado. Lectura: la tarjeta "Revisando" solo salió porque el rol venía de la caché
   local (localStorage), no del servidor ⇒ ese dispositivo NO logra abrir la conexión con Realtime Database

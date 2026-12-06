@@ -225,6 +225,8 @@
     },
     sembrar: function (datos) { arbol = clonar(datos) || {}; notificar(); }
   };
+  // firebase.database().INTERNAL.forceLongPolling() del SDK real (db.js lo usa en el modo compatible).
+  bd.INTERNAL = { forceLongPolling: function () { window.__LP = true; } };
   window.firebase = {
     initializeApp: function () {},
     auth: Object.assign(function () { return auth; }, { GoogleAuthProvider: function () {} }),

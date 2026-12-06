@@ -3,8 +3,30 @@
 
 // firebase.initializeApp() ya se llamó en firebase-config.js (antes de auth.js).
 var _bd = null;
+
+// Modo de conexión compatible (long polling en vez de WebSocket). Hay redes/iPhones donde el
+// WebSocket a firebaseio.com se queda colgado (el SDK espera 30 s antes de probar el camino
+// alterno) y la app no lee nada. Se activa solo (version.js lo detecta y lo guarda) o a mano
+// abriendo cualquier página con ?conexion=lp ; ?conexion=auto lo apaga.
+function _modoLongPolling() {
+  try {
+    var q = new URLSearchParams(window.location.search).get("conexion");
+    if (q === "lp") localStorage.setItem("conexionLP", "1");
+    else if (q === "auto") localStorage.removeItem("conexionLP");
+    return localStorage.getItem("conexionLP") === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
 function _baseDatos() {
-  if (!_bd) _bd = firebase.database();
+  if (!_bd) {
+    _bd = firebase.database();
+    // Debe llamarse ANTES del primer ref()/escucha (el SDK lo exige).
+    if (_modoLongPolling()) {
+      try { _bd.INTERNAL.forceLongPolling(); } catch (e) {}
+    }
+  }
   return _bd;
 }
 

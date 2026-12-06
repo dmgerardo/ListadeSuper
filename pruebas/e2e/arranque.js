@@ -46,6 +46,18 @@ const mock = fs.readFileSync(path.join(__dirname, "mock-firebase.js"), "utf8");
   assert.equal(await page.locator('[role="alert"]').count(), 0);
   console.log("  ok: con Firebase no aparece el aviso");
 
+  // 3. Modo de conexión compatible: ?conexion=lp lo activa y se recuerda; ?conexion=auto lo apaga.
+  const lp = () => page.evaluate(() => window.__LP === true);
+  await page.goto(BASE + "/index.html");
+  assert.equal(await lp(), false, "por omisión NO fuerza long polling");
+  await page.goto(BASE + "/index.html?conexion=lp");
+  assert.equal(await lp(), true, "?conexion=lp lo activa");
+  await page.goto(BASE + "/index.html");
+  assert.equal(await lp(), true, "se recuerda en localStorage");
+  await page.goto(BASE + "/index.html?conexion=auto");
+  assert.equal(await lp(), false, "?conexion=auto lo apaga");
+  console.log("  ok: modo de conexión compatible (activar, recordar, apagar)");
+
   await browser.close();
   console.log("Arranque: todo bien");
 })().catch((e) => { console.error(e); process.exit(1); });

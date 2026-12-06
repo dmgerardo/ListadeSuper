@@ -25,10 +25,24 @@
         firebase.database().ref(".info/connected").on("value", function (snap) {
           servidorConectado = snap.val() === true;
           actualizar();
-          if (!servidorConectado) setTimeout(actualizar, 8100);
+          if (!servidorConectado) {
+            setTimeout(actualizar, 8100);
+            setTimeout(function () { if (servidorConectado === false && navigator.onLine) pasarAModoCompatible(); }, 10000);
+          }
         });
       }
     } catch (e) {}
+
+    // Si en 10 s no hay conexión con la base y hay red, se prueba UNA vez con long polling (se
+    // recuerda en localStorage; tocar la versión o abrir ?conexion=auto lo vuelve a automático).
+    function pasarAModoCompatible() {
+      try {
+        if (localStorage.getItem("conexionLP") === "1" || sessionStorage.getItem("lpIntentado")) return;
+        sessionStorage.setItem("lpIntentado", "1");
+        localStorage.setItem("conexionLP", "1");
+        window.location.reload();
+      } catch (e) {}
+    }
 
     function actualizar() {
       var enLinea = navigator.onLine && !sinServidor();
@@ -43,6 +57,10 @@
   }
 
   async function forzarActualizacion() {
+    try {
+      localStorage.removeItem("conexionLP");
+      sessionStorage.removeItem("lpIntentado");
+    } catch (e) {}
     try {
       if ("serviceWorker" in navigator) {
         var registros = await navigator.serviceWorker.getRegistrations();
