@@ -20,6 +20,11 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **v29 — invitación atascada en "Revisando la invitación…" (iPhone)**: tras reinstalar la app y reenviar la liga,
+  `unirse.html` se quedó en esa tarjeta (captura del usuario, v28). **Causa NO confirmada**: las reglas permiten leer
+  `invitaciones/$codigo` y `listasDeUsuario/$uid` a cualquier sesión, y un error mostraría otra tarjeta, así que lo
+  que encaja es una lectura que nunca responde. `pagina-unirse.js` ahora lee con límite de 10 s y la tarjeta de error
+  muestra el motivo (código/mensaje de Firebase). **Siguiente paso:** pedir captura de lo que muestre ahora.
 - **v28 — página en blanco en iPhone (app anclada)**: reporte de un iPhone que solo mostraba la barra con la versión.
   **Causa NO confirmada** (no se pudo reproducir; en el iPhone del usuario funciona). La hipótesis que encaja con el
   síntoma: `#app` queda vacío porque el SDK de Firebase (gstatic.com, nunca cacheado por el SW) no cargó, o porque el

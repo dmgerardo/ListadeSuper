@@ -17,6 +17,23 @@
       "</div></div>";
   }
 
+  // leer(ruta): lectura única con tiempo límite. Antes, si la base no respondía, la tarjeta
+  // "Revisando la invitación…" se quedaba para siempre sin decir nada.
+  function leer(ruta) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () {
+        reject(new Error("sin respuesta en 10 s leyendo " + ruta.replace(/^invitaciones\/.*/, "invitaciones/…")));
+      }, 10000);
+      refNodo(ruta).once("value").then(function (snap) {
+        clearTimeout(t);
+        resolve(snap);
+      }, function (e) {
+        clearTimeout(t);
+        reject(e);
+      });
+    });
+  }
+
   function irALista(listaId) {
     window.location.href = "lista.html?lista=" + encodeURIComponent(listaId);
   }
@@ -27,14 +44,14 @@
       return;
     }
     tarjeta("users", "Revisando la invitación…", "");
-    refNodo("invitaciones/" + codigo).once("value").then(function (snap) {
+    leer("invitaciones/" + codigo).then(function (snap) {
       var inv = snap.val();
       if (!inv) {
         tarjeta("x", "Esta invitación ya no existe", "Pide a quien te invitó una liga nueva.", '<a class="btn" href="index.html">Ir a Mis listas</a>');
         return;
       }
       var abrir = '<button type="button" class="btn" data-abrir>Abrir la lista</button>';
-      return refNodo("listasDeUsuario/" + usuario.uid + "/" + inv.listaId).once("value").then(function (yaMiembro) {
+      return leer("listasDeUsuario/" + usuario.uid + "/" + inv.listaId).then(function (yaMiembro) {
         if (yaMiembro.val() === true || inv.usadaPor === usuario.uid) {
           tarjeta("check", "Ya estás en “" + esc(inv.listaNombre) + "”", "", abrir);
         } else if (inv.usadaPor) {
@@ -75,7 +92,10 @@
       });
     }).catch(function (e) {
       console.error(e);
-      tarjeta("x", "No se pudo leer la invitación", "Revisa tu conexión e inténtalo otra vez.", '<a class="btn" href="">Reintentar</a>');
+      var motivo = String((e && (e.code ? e.code + ": " : "") + (e.message || "")) || "").replace(/\/invitaciones\/[A-Za-z0-9_-]+/, "/invitaciones/…").slice(0, 200);
+      tarjeta("x", "No se pudo leer la invitación", "Revisa tu conexión e inténtalo otra vez." +
+        (motivo ? '<br><span class="texto-suave">' + esc(motivo) + "</span>" : ""),
+        '<a class="btn" href="' + esc(window.location.pathname + window.location.search) + '">Reintentar</a>');
     });
   }
 
