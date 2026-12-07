@@ -20,6 +20,13 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **v32 — agregar miembros sin invitación** (hoja "Miembros", `js/vista-miembros.js`): "Agregar a un usuario
+  registrado" → buscador por nombre/correo sobre `usuarios/` (excluye miembros, a uno mismo y cuentas desactivadas;
+  lógica pura `usuariosParaAgregar` en `logica-articulos.js`) → "Agregar" escribe UNA multi-ruta (`miembros/{uid}` como
+  editor + `listasDeUsuario/{uid}/{lista}`). **Sin cambio de reglas**: ya permitían al dueño dar de alta editores.
+  **Decisión de privacidad (revisable):** la opción solo aparece al dueño que es administrador de la app, porque
+  `usuarios/` y `roles/` solo los leen administradores; abrirlas a cualquier dueño expondría correos de todos.
+  Pruebas: lógica (39), reglas (41, 2 nuevas), `multiusuario.js` (agregar/filtrar/quitar; un editor sin admin no la ve).
 - **v31 — modo de conexión compatible (long polling)**: con v30 el iPhone afectado abre
   `https://pilo-compras-default-rtdb.firebaseio.com/.json` ("Permission denied" ⇒ el host sí es alcanzable por HTTPS) y
   aun así la app no lee (misma tarjeta, también tras cambiar de red). Hipótesis (NO confirmada): el WebSocket se queda

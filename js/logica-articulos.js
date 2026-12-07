@@ -718,3 +718,26 @@ function generarPromptComandos(opciones) {
     lineasCatalogo.length ? lineasCatalogo.join("\n") : "(la lista está vacía: todo lo que haga falta debe crearse con CREAR)"
   ].join("\n");
 }
+
+// usuariosParaAgregar(usuarios, miembros, texto, esActivo, miUid) → [{ uid, nombre, email, foto }]
+// Quién puede agregarse a una lista SIN invitación: usuarios registrados (usuarios/{uid}) que
+// aún no son miembros, no son yo y están activos (esActivo(uid, usuario) → boolean; una cuenta
+// desactivada no puede leer la lista aunque se agregue). texto filtra por nombre o correo sin
+// distinguir acentos ni mayúsculas. Orden alfabético en español.
+function usuariosParaAgregar(usuarios, miembros, texto, esActivo, miUid) {
+  var buscado = normalizarNombre(texto);
+  return Object.keys(usuarios || {})
+    .filter(function (uid) {
+      var u = usuarios[uid];
+      if (!u || typeof u !== "object" || uid === miUid || (miembros && miembros[uid])) return false;
+      if (!esActivo(uid, u)) return false;
+      return !buscado || normalizarNombre((u.nombre || "") + " " + (u.email || "")).indexOf(buscado) !== -1;
+    })
+    .map(function (uid) {
+      var u = usuarios[uid];
+      return { uid: uid, nombre: String(u.nombre || ""), email: String(u.email || ""), foto: String(u.foto || "") };
+    })
+    .sort(function (a, b) {
+      return compararPorNombre({ nombre: a.nombre || a.email || a.uid, id: a.uid }, { nombre: b.nombre || b.email || b.uid, id: b.uid });
+    });
+}

@@ -500,3 +500,23 @@ test("comandos: el prompt trae sintaxis, pasillos y el catálogo con sus datos b
   ctx.__o.articulos = {};
   assert.ok(g("generarPromptComandos(__o)").includes("la lista está vacía"));
 });
+
+test("usuariosParaAgregar: excluye miembros, a mí y cuentas desactivadas; filtra sin acentos; orden alfabético", () => {
+  const usuarios = {
+    yo: { nombre: "Yo Mismo", email: "yo@x.com" },
+    a: { nombre: "Ñandú Pérez", email: "nandu@x.com" },
+    b: { nombre: "Ana Álvarez", email: "ana@x.com" },
+    c: { nombre: "Carlos", email: "carlos@x.com" },
+    d: { nombre: "Dora Inactiva", email: "dora@x.com" },
+    e: { nombre: "Zoe", email: "zoe@x.com" },
+    roto: null,
+  };
+  const miembros = { yo: { rol: "dueno" }, c: { rol: "editor" } };
+  const activo = (uid) => uid !== "d";
+  const todos = plano(L.usuariosParaAgregar(usuarios, miembros, "", activo, "yo"));
+  assert.deepEqual(todos.map((u) => u.uid), ["b", "a", "e"], "sin yo, sin miembros (c), sin inactivos (d); Ana, Ñandú, Zoe");
+  assert.deepEqual(plano(L.usuariosParaAgregar(usuarios, miembros, "alvarez", activo, "yo")).map((u) => u.uid), ["b"], "apellido sin acento");
+  assert.deepEqual(plano(L.usuariosParaAgregar(usuarios, miembros, "NANDU@", activo, "yo")).map((u) => u.uid), ["a"], "por correo y mayúsculas");
+  assert.deepEqual(plano(L.usuariosParaAgregar(usuarios, miembros, "carlos", activo, "yo")), [], "un miembro no aparece aunque coincida");
+  assert.deepEqual(plano(L.usuariosParaAgregar(null, null, "", activo, "yo")), []);
+});

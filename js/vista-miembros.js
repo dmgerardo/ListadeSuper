@@ -2,6 +2,9 @@
 // hoja "Miembros" para invitar con una liga (un solo uso, 7 días), quitar miembros y salirse.
 // Reglas (database.rules.json): dueño y editores invitan; el dueño quita a cualquiera; un
 // editor quita a quien no sea el dueño; cualquiera se sale menos el dueño.
+// Agregar SIN invitación (v32): el dueño que además es administrador de la aplicación (único
+// perfil al que las reglas dejan leer usuarios/ y roles/) elige a un usuario registrado y activo
+// y lo da de alta como editor con UNA escritura multi-ruta (miembros + listasDeUsuario).
 
 var _DIAS_INVITACION = 7;
 
@@ -33,6 +36,12 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
   var presencia = {};
   var modal = null; // hoja "Miembros" abierta
   var base = "listas/" + listaId;
+  var esAdmin = false;     // administrador de la app: puede ver el directorio de usuarios
+  var directorio = null;   // { usuarios, roles } una vez cargado desde la base
+  var detenerRolApp = escucharRol(usuario, function (r) {
+    esAdmin = !!r.esAdmin;
+    if (modal) pintarHoja();
+  });
 
   // ===== Presencia: "estoy en la lista ahora" =====
   var refPresencia = refNodo(base + "/presencia/" + usuario.uid);
@@ -120,9 +129,101 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
       );
     }).join("");
     var pie = modal.elemento.querySelector("[data-pie-miembros]");
+    pintarAgregar();
     pie.innerHTML = miRol() === "dueno"
       ? '<p class="texto-suave">Eres el dueño. Para eliminar la lista, hazlo desde <strong>Mis listas</strong> (lápiz).</p>'
       : '<button type="button" class="btn btn-secundario" data-salir-lista>' + icono("log-out", 18) + "<span>Salir de esta lista</span></button>";
+  }
+
+  // ===== Agregar a un usuario registrado (sin invitación) =====
+  function puedeAgregarRegistrados() {
+    return miRol() === "dueno" && esAdmin;
+  }
+
+  function pintarAgregar() {
+    var zona = modal.elemento.querySelector("[data-zona-agregar]");
+    if (!puedeAgregarRegistrados()) {
+      zona.innerHTML = "";
+      return;
+    }
+    if (!directorio) {
+      if (!zona.querySelector("[data-abrir-directorio]")) {
+        zona.innerHTML =
+          '<div class="tarjeta tarjeta-invitar">' +
+          '<p class="nombre-lista">' + icono("users", 18) + " Agregar a un usuario registrado</p>" +
+          '<p class="texto-suave">Sin liga: entra directo a la lista como editor.</p>' +
+          '<button type="button" class="btn btn-secundario btn-ancho-completo" data-abrir-directorio>' + icono("plus", 18) + "<span>Elegir usuario…</span></button>" +
+          "</div>";
+      }
+      return;
+    }
+    if (!zona.querySelector("[data-buscar-usuario]")) {
+      zona.innerHTML =
+        '<div class="tarjeta tarjeta-invitar">' +
+        '<p class="nombre-lista">' + icono("users", 18) + " Agregar a un usuario registrado</p>" +
+        '<div class="campo"><label for="buscar-usuario">Buscar por nombre o correo</label>' +
+        '<input type="search" id="buscar-usuario" data-buscar-usuario autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80"></div>' +
+        '<ul class="lista-articulos lista-usuarios" data-resultados-usuarios></ul>' +
+        "</div>";
+    }
+    pintarResultados();
+  }
+
+  function pintarResultados() {
+    var lista = modal.elemento.querySelector("[data-resultados-usuarios]");
+    if (!lista || !directorio) return;
+    var texto = modal.elemento.querySelector("[data-buscar-usuario]").value;
+    var todos = usuariosParaAgregar(directorio.usuarios, miembros, texto, function (uid, u) {
+      return u.email === ADMIN_RAIZ || (directorio.roles[uid] || {}).activo === true;
+    }, usuario.uid);
+    var LIMITE = 30;
+    var visibles = todos.slice(0, LIMITE);
+    if (!visibles.length) {
+      lista.innerHTML = '<li class="texto-suave">' + (texto.trim() ? "Nadie coincide con esa búsqueda." : "No hay más usuarios registrados y activos para agregar.") + "</li>";
+      return;
+    }
+    lista.innerHTML = visibles.map(function (u) {
+      var nombre = u.nombre || u.email || "Usuario";
+      return (
+        '<li class="fila-usuario">' + _avatar(u, "avatar-grande") +
+        '<div class="datos-usuario"><span class="nombre-lista">' + esc(nombre) + "</span>" +
+        '<span class="detalle-articulo">' + esc(u.email) + "</span></div>" +
+        '<button type="button" class="btn btn-secundario" data-agregar-uid="' + esc(u.uid) + '" aria-label="' + esc("Agregar a " + nombre) + '">' +
+        icono("plus", 18) + "<span>Agregar</span></button></li>"
+      );
+    }).join("") + (todos.length > LIMITE ? '<li class="texto-suave">Hay ' + (todos.length - LIMITE) + " más: escribe para filtrar.</li>" : "");
+  }
+
+  function cargarDirectorio(boton) {
+    boton.disabled = true;
+    boton.querySelector("span").textContent = "Cargando…";
+    Promise.all([refNodo("usuarios").once("value"), refNodo("roles").once("value")]).then(function (r) {
+      directorio = { usuarios: r[0].val() || {}, roles: r[1].val() || {} };
+      if (modal) pintarAgregar();
+    }).catch(function (e) {
+      console.error("directorio de usuarios", e);
+      boton.disabled = false;
+      boton.querySelector("span").textContent = "Elegir usuario…";
+      mostrarToast("No se pudo cargar la lista de usuarios");
+    });
+  }
+
+  function agregarRegistrado(uid, boton) {
+    var u = (directorio && directorio.usuarios[uid]) || {};
+    var nombre = u.nombre || u.email || "El usuario";
+    var miembro = { rol: "editor", nombre: String(u.nombre || u.email || "").slice(0, 120), email: String(u.email || "").slice(0, 200), desde: firebase.database.ServerValue.TIMESTAMP };
+    if (u.foto && String(u.foto).length <= 2000) miembro.foto = String(u.foto);
+    var cambios = {};
+    cambios[base + "/miembros/" + uid] = miembro;
+    cambios["listasDeUsuario/" + uid + "/" + listaId] = true;
+    boton.disabled = true;
+    actualizarMultiple(cambios).then(function () {
+      mostrarToast(nombre + " ya está en la lista");
+    }).catch(function (e) {
+      console.error("agregar miembro", e);
+      boton.disabled = false;
+      mostrarToast("No se pudo agregar");
+    });
   }
 
   // ===== Hoja "Miembros" =====
@@ -134,6 +235,7 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
         '<p class="texto-suave">La liga vence en ' + _DIAS_INVITACION + " días y sirve para una persona. Quien la abra con su cuenta de Google podrá editar la lista.</p>" +
         '<div data-zona-liga><button type="button" class="btn btn-ancho-completo" data-crear-liga>' + icono("plus", 18) + "<span>Crear liga de invitación</span></button></div>" +
         "</div>" +
+        '<div data-zona-agregar></div>' +
         '<p class="etiqueta-seccion">En esta lista</p>' +
         '<ul class="lista-articulos lista-usuarios" data-lista-miembros></ul>' +
         '<div class="fila-botones" data-pie-miembros></div>' +
@@ -142,6 +244,9 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
     );
     pintarHoja();
     modal.elemento.addEventListener("click", alTocarHoja);
+    modal.elemento.addEventListener("input", function (ev) {
+      if (ev.target.closest("[data-buscar-usuario]")) pintarResultados();
+    });
   }
 
   function crearLiga(zonaLiga) {
@@ -204,6 +309,10 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
         text: (usuario.displayName || "Te") + " te invita a la lista “" + (info.nombre || "") + "” en ListadeCompras",
         url: modal.elemento.querySelector("[data-liga]").value
       }).catch(function () {}); // cancelar el menú de compartir no es un error
+    } else if ((t = ev.target.closest("[data-abrir-directorio]"))) {
+      cargarDirectorio(t);
+    } else if ((t = ev.target.closest("[data-agregar-uid]"))) {
+      agregarRegistrado(t.dataset.agregarUid, t);
     } else if ((t = ev.target.closest("[data-quitar]"))) {
       var uid = t.dataset.quitar;
       var nombre = (miembros[uid] || {}).nombre || "este miembro";
@@ -239,6 +348,7 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
     limpiar: function () {
       detenerMiembros();
       detenerPresencia();
+      detenerRolApp();
       refConectado.off("value", alConectar);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       refPresencia.onDisconnect().cancel().catch(function () {});

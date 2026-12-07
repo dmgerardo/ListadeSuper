@@ -144,6 +144,42 @@ async function invitacionYCoordinacion(browser, viewport, etiqueta) {
   await page.click(".caja-modal [data-cerrar]");
   paso("liga de invitación creada (un solo uso, 7 días)");
 
+  // Agregar a un usuario registrado SIN invitación (el administrador, dueño de la lista).
+  await escribirComoOtro(page, {
+    "usuarios/u7": { nombre: "Marta Ruiz", email: "marta@ejemplo.com", foto: "" },
+    "usuarios/u5": { nombre: "Dora Inactiva", email: "dora@ejemplo.com", foto: "" },
+    "roles/u7": { rol: "invitado", activo: true },
+    "roles/u5": { rol: "invitado", activo: false },
+  });
+  await page.click("[data-abrir-miembros]");
+  await pausa(page);
+  await page.click("[data-abrir-directorio]");
+  await page.waitForSelector("[data-buscar-usuario]");
+  const ofrecidos = await page.textContent("[data-resultados-usuarios]");
+  assert.match(ofrecidos, /Marta Ruiz/);
+  assert.doesNotMatch(ofrecidos, /Dora Inactiva/, "una cuenta desactivada no se ofrece");
+  assert.doesNotMatch(ofrecidos, /Gerardo Prueba/, "yo no me ofrezco");
+  await page.fill("[data-buscar-usuario]", "RUIZ");
+  assert.equal(await page.locator("[data-agregar-uid]").count(), 1, "el filtro deja solo a Marta");
+  await page.fill("[data-buscar-usuario]", "zzz");
+  assert.match(await page.textContent("[data-resultados-usuarios]"), /Nadie coincide/);
+  await page.fill("[data-buscar-usuario]", "marta@");
+  await page.click('[data-agregar-uid="u7"]');
+  await pausa(page);
+  assert.equal((await leerBD(page, "listas/" + listaId + "/miembros/u7")).rol, "editor");
+  assert.equal((await leerBD(page, "listas/" + listaId + "/miembros/u7")).email, "marta@ejemplo.com");
+  assert.equal(await leerBD(page, "listasDeUsuario/u7/" + listaId), true);
+  assert.match(await ultimoToast(page), /Marta Ruiz ya está en la lista/);
+  assert.match(await page.textContent("[data-lista-miembros]"), /Marta Ruiz/);
+  assert.equal(await page.locator("[data-agregar-uid]").count(), 0, "ya miembro: deja de ofrecerse");
+  assert.equal(await page.inputValue("[data-buscar-usuario]"), "marta@", "agregar no borra la búsqueda");
+  await page.screenshot({ path: path.join(CAPTURAS, "miembros-agregar-" + etiqueta + ".png") });
+  await page.click('[data-quitar="u7"]');
+  await pausa(page);
+  assert.equal(await leerBD(page, "listas/" + listaId + "/miembros/u7"), null);
+  await page.click(".caja-modal [data-cerrar]");
+  paso("agregar usuario registrado sin invitación: filtra, agrega (multi-ruta) y se puede quitar");
+
   // Ana abre la liga, ve la invitación y se une.
   await comoUsuario(page, ANA);
   await page.goto(liga);
@@ -156,6 +192,11 @@ async function invitacionYCoordinacion(browser, viewport, etiqueta) {
   assert.equal(await leerBD(page, "invitaciones/" + codigo + "/usadaPor"), "u2");
   assert.equal(await leerBD(page, "listasDeUsuario/u2/" + listaId), true);
   assert.equal(await page.textContent("[data-nombre-lista]"), "Súper");
+  // Un editor que no es administrador NO ve la opción de agregar usuarios registrados.
+  await page.click("[data-abrir-miembros]");
+  await pausa(page);
+  assert.equal(await page.locator("[data-abrir-directorio]").count(), 0, "solo el dueño-administrador agrega sin invitación");
+  await page.click(".caja-modal [data-cerrar]");
   // La misma liga otra vez: "ya estás"; para Luis: "ya se usó".
   await page.goto(liga);
   await pausa(page, 500);

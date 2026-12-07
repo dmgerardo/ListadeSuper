@@ -496,3 +496,31 @@ test("presencia: solo la propia, y solo miembros activos", async () => {
   await assertFails(set(ref(bd("carol"), "listas/L1/presencia/carol"), { nombre: "Carol", visto: AHORA }));
   await assertSucceeds(remove(ref(bd("bob"), "listas/L1/presencia/bob")));
 });
+
+// Agregar a un usuario registrado SIN invitación (vista Miembros, v32): UNA multi-ruta
+// miembros/{uid} + listasDeUsuario/{uid}/{lista}. Solo el dueño; la lista de usuarios para
+// elegir (usuarios/ y roles/) solo la leen los administradores.
+const agregarSinInvitacion = (quien, objetivo, lista = "L1") => {
+  const c = {};
+  c["listas/" + lista + "/miembros/" + objetivo] = { rol: "editor", nombre: objetivo, email: objetivo + "@x.com", desde: AHORA };
+  c["listasDeUsuario/" + objetivo + "/" + lista] = true;
+  return update(ref(bd(quien)), c);
+};
+test("agregar sin invitación: el dueño sí; un editor, un ajeno, otro rol o el propio dueño-como-dueño no", async () => {
+  await assertSucceeds(agregarSinInvitacion("alice", "carol"));
+  assert.equal((await leerSinReglas("listas/L1/miembros/carol")).rol, "editor");
+  assert.equal(await leerSinReglas("listasDeUsuario/carol/L1"), true);
+  await assertFails(agregarSinInvitacion("bob", "dave"), "un editor no agrega");
+  await assertFails(agregarSinInvitacion("eve", "dave"), "un ajeno no agrega");
+  const comoDueno = {};
+  comoDueno["listas/L1/miembros/dave"] = { rol: "dueno", nombre: "dave" };
+  comoDueno["listasDeUsuario/dave/L1"] = true;
+  await assertFails(update(ref(bd("alice")), comoDueno), "no se puede nombrar otro dueño");
+});
+test("lista de usuarios para agregar: solo administradores leen usuarios/ y roles/", async () => {
+  await assertSucceeds(get(ref(bd("adminA"), "usuarios")));
+  await assertSucceeds(get(ref(bd("adminA"), "roles")));
+  await assertSucceeds(get(ref(bdRaiz(), "usuarios")));
+  await assertFails(get(ref(bd("alice"), "usuarios")), "ni siquiera la dueña de una lista");
+  await assertFails(get(ref(bd("alice"), "roles")));
+});
