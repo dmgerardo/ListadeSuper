@@ -157,7 +157,7 @@ Ver `PROYECTO_INICIAL.md` §2 para el árbol completo. Resumen de lo ya creado (
 | `js/vista-listas.js` | Pantalla "Mis listas": crear, abrir, renombrar, eliminar (dueño); avisos según rol |
 | `js/roles.js` | `ADMIN_RAIZ`, `rolEfectivo`, `asegurarRol`, `escucharRol`, `montarCuentaConRol` |
 | `js/vista-usuarios.js` + `js/pagina-usuarios.js` + `usuarios.html` | Administración de usuarios (rol y activo) |
-| `js/vista-miembros.js` | Fila de miembros + presencia, hoja "Miembros": invitar (liga), quitar, salir |
+| `js/vista-miembros.js` | Fila de miembros + presencia, hoja "Miembros": invitar (liga), agregar un usuario registrado SIN invitación (v32: solo el dueño que es administrador de la app, único que lee `usuarios/` y `roles/`; multi-ruta `miembros/{uid}` + `listasDeUsuario/{uid}/{lista}`; filtro `usuariosParaAgregar` en logica-articulos.js), quitar, salir |
 | `js/coordinacion.js` | Registro de actividad (24 h), avisos de lo que marcan otros, hoja "Actividad" |
 | `js/pagina-unirse.js` + `unirse.html` | Aceptar una invitación (`unirse.html?codigo=…`) |
 | `scripts/generar-reglas.py` | Genera `database.rules.json` |
