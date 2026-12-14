@@ -49,6 +49,7 @@ function _escribirListaNueva(usuario, nombre, articulos, orden, categorias) {
     email: usuario.email || "",
     desde: firebase.database.ServerValue.TIMESTAMP
   };
+  if (usuario.photoURL && usuario.photoURL.length <= 2000) cambios["listas/" + id + "/miembros/" + usuario.uid].foto = usuario.photoURL;
   cambios["listasDeUsuario/" + usuario.uid + "/" + id] = true;
   // Escritura multi-ruta: info + miembros/{uid} dueño se crean juntos para cumplir la
   // regla de database.rules.json que exige que "la lista no exista todavía".

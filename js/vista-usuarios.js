@@ -25,6 +25,16 @@ function montarVistaUsuarios(contenedor, usuario) {
     '<div data-usuarios aria-live="polite"></div>' +
     "</div>";
   var zona = contenedor.querySelector("[data-usuarios]");
+  // Si la foto de Google no carga, se muestra la inicial ("error" no burbujea: fase de captura).
+  zona.addEventListener("error", function (ev) {
+    var img = ev.target;
+    if (!img || img.tagName !== "IMG" || !img.classList.contains("foto-usuario")) return;
+    var baldosa = document.createElement("span");
+    baldosa.className = "baldosa";
+    baldosa.setAttribute("aria-hidden", "true");
+    baldosa.textContent = img.getAttribute("data-inicial") || "?";
+    img.replaceWith(baldosa);
+  }, true);
 
   function filaUsuario(uid) {
     var u = usuarios[uid] || {};
@@ -35,7 +45,7 @@ function montarVistaUsuarios(contenedor, usuario) {
     var activo = esRaiz || r.activo === true;
     var bloqueado = esRaiz || esYo;
     var foto = u.foto
-      ? '<img class="foto-cuenta foto-usuario" src="' + esc(urlSegura(u.foto)) + '" alt="" width="44" height="44" referrerpolicy="no-referrer">'
+      ? '<img class="foto-cuenta foto-usuario" src="' + esc(urlSegura(u.foto)) + '" alt="" width="44" height="44" referrerpolicy="no-referrer" data-inicial="' + esc((u.nombre || u.email || "?").charAt(0).toUpperCase()) + '">'
       : '<span class="baldosa" aria-hidden="true">' + esc((u.nombre || u.email || "?").charAt(0).toUpperCase()) + "</span>";
     var nombre = esc(u.nombre || "(sin nombre)") + (esYo ? " (tú)" : "");
     return (

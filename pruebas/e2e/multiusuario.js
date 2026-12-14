@@ -18,8 +18,10 @@ const CAPTURAS = process.env.CAPTURAS || path.join(__dirname, "capturas");
 const mock = fs.readFileSync(path.join(__dirname, "mock-firebase.js"), "utf8");
 fs.mkdirSync(CAPTURAS, { recursive: true });
 
-const RAIZ = { uid: "u1", displayName: "Gerardo Prueba", email: "dmgerardo@gmail.com", emailVerified: true, photoURL: "" };
-const ANA = { uid: "u2", displayName: "Ana López", email: "ana@ejemplo.com", emailVerified: true, photoURL: "" };
+// Foto de Google simulada: una imagen del propio servidor de pruebas (urlSegura solo admite http/https).
+const FOTO = (process.env.BASE || "http://127.0.0.1:8767") + "/icons/icon-32.png";
+const RAIZ = { uid: "u1", displayName: "Gerardo Prueba", email: "dmgerardo@gmail.com", emailVerified: true, photoURL: FOTO };
+const ANA = { uid: "u2", displayName: "Ana López", email: "ana@ejemplo.com", emailVerified: true, photoURL: FOTO };
 const LUIS = { uid: "u3", displayName: "Luis Pérez", email: "luis@ejemplo.com", emailVerified: true, photoURL: "" };
 const EVE = { uid: "u9", displayName: "Eve Invitada", email: "eve@ejemplo.com", emailVerified: true, photoURL: "" };
 
@@ -193,6 +195,28 @@ async function invitacionYCoordinacion(browser, viewport, etiqueta) {
   assert.equal(await leerBD(page, "listasDeUsuario/u2/" + listaId), true);
   assert.equal(await page.textContent("[data-nombre-lista]"), "Súper");
   // Un editor que no es administrador NO ve la opción de agregar usuarios registrados.
+  await page.click("[data-abrir-miembros]");
+  await pausa(page);
+  // Fotos de Google: la del dueño (guardada al crear la lista) y la de Ana (guardada al unirse) se ven
+  // en la hoja aunque nadie más esté conectado; una foto que no carga cae a las iniciales.
+  assert.equal((await leerBD(page, "listas/" + listaId + "/miembros/u1")).foto, FOTO, "el dueño guarda su foto al crear la lista");
+  assert.equal((await leerBD(page, "listas/" + listaId + "/miembros/u2")).foto, FOTO, "Ana guarda su foto al unirse");
+  assert.equal(await page.locator("[data-lista-miembros] img.avatar").count(), 2, "dos fotos en la hoja");
+  await page.route("https://invalido.test/**", (r) => r.abort());
+  await escribirComoOtro(page, { ["listas/" + listaId + "/miembros/u8"]: { rol: "editor", nombre: "Beto Foto", email: "beto@ejemplo.com", foto: "https://invalido.test/x.png" } });
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-lista-miembros] span.avatar")].some((e) => e.textContent === "BF"), null, { timeout: 5000 });
+  assert.equal(await page.locator('[data-lista-miembros] img[src^="https://invalido.test"]').count(), 0, "la foto rota se cambió por iniciales");
+  await escribirComoOtro(page, { ["listas/" + listaId + "/miembros/u8"]: null });
+  // La carga abortada de la foto rota es lo esperado: se descarta ese único mensaje de consola.
+  const sobran = errores.filter((e) => /ERR_FAILED/.test(e));
+  errores.splice(0, errores.length, ...errores.filter((e) => !/ERR_FAILED/.test(e)));
+  assert.ok(sobran.length >= 1, "la foto rota sí intentó cargar");
+  // Miembros que ya estaban sin foto (altas anteriores): al abrir la lista cada quien guarda la suya.
+  await escribirComoOtro(page, { ["listas/" + listaId + "/miembros/u2/foto"]: null });
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await pausa(page, 600);
+  assert.equal(await leerBD(page, "listas/" + listaId + "/miembros/u2/foto"), FOTO, "se repone la foto propia al abrir la lista");
   await page.click("[data-abrir-miembros]");
   await pausa(page);
   assert.equal(await page.locator("[data-abrir-directorio]").count(), 0, "solo el dueño-administrador agrega sin invitación");

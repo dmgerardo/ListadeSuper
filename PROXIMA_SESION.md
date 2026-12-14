@@ -20,6 +20,13 @@
 
 ## Qué se hizo, por versión (más reciente primero)
 
+- **v33 — fotos de Google de los miembros**: reporte "solo se ven las fotos de algunos". Causa (verificada en el
+  código, no en datos reales): `miembros/{uid}` nunca guardaba la foto; la fila de avatares la tomaba de
+  `presencia` (solo quien está conectado) y la hoja "Miembros" no la usaba. Corregido: la foto se guarda al crear la
+  lista y al unirse, y cada miembro repone la suya al abrir la lista (regla nueva: actualizar MI nodo de miembro sin
+  cambiar mi rol); la hoja usa también la de presencia; una foto que no carga cae a iniciales (Miembros y Usuarios).
+  **Nota:** la "G" rosa de la captura es el avatar de letra que Google pone a las cuentas sin foto; no es un fallo.
+  Los miembros antiguos aparecen con foto cuando abren la lista una vez con la v33.
 - **v32 — agregar miembros sin invitación** (hoja "Miembros", `js/vista-miembros.js`): "Agregar a un usuario
   registrado" → buscador por nombre/correo sobre `usuarios/` (excluye miembros, a uno mismo y cuentas desactivadas;
   lógica pura `usuariosParaAgregar` en `logica-articulos.js`) → "Agregar" escribe UNA multi-ruta (`miembros/{uid}` como

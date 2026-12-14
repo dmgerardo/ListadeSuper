@@ -78,6 +78,7 @@
               desde: firebase.database.ServerValue.TIMESTAMP,
               codigo: codigo
             };
+            if (usuario.photoURL && usuario.photoURL.length <= 2000) cambios["listas/" + inv.listaId + "/miembros/" + usuario.uid].foto = usuario.photoURL;
             cambios["invitaciones/" + codigo + "/usadaPor"] = usuario.uid;
             cambios["listasDeUsuario/" + usuario.uid + "/" + inv.listaId] = true;
             actualizarMultiple(cambios).then(function () {

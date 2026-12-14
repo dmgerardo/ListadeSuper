@@ -143,6 +143,9 @@ reglas = {
                               f"{INV}.child('expira').val() > now",
                               f"!{INV}.child('usadaPor').exists()",
                               f"{INV_NUEVA}.child('usadaPor').val() === auth.uid"),
+                            # Actualizar mi PROPIO nodo de miembro (p. ej. mi foto de Google) sin cambiar
+                            # mi rol: así no puedo ascenderme ni degradarme.
+                            "auth.uid === $uid && data.exists() && newData.exists() && newData.child('rol').val() === data.child('rol').val()",
                             # Salirse (menos el dueño).
                             "auth.uid === $uid && !newData.exists() && data.child('rol').val() !== 'dueno'",
                             # El dueño administra a los demás (solo como editores, o quitarlos).

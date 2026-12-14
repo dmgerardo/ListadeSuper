@@ -524,3 +524,17 @@ test("lista de usuarios para agregar: solo administradores leen usuarios/ y role
   await assertFails(get(ref(bd("alice"), "usuarios")), "ni siquiera la dueña de una lista");
   await assertFails(get(ref(bd("alice"), "roles")));
 });
+
+// La foto de Google se guarda en MI nodo de miembro (v33): puedo actualizar mis datos sin
+// cambiar mi rol; no el de otros (salvo el dueño, que ya administra editores) ni mi rol.
+test("miembro: actualiza su propia foto, pero no su rol ni la foto de otro editor", async () => {
+  await assertSucceeds(set(ref(bd("bob"), "listas/L1/miembros/bob/foto"), "https://lh3.googleusercontent.com/a/x=s96-c"));
+  assert.equal(await leerSinReglas("listas/L1/miembros/bob/foto"), "https://lh3.googleusercontent.com/a/x=s96-c");
+  await assertSucceeds(set(ref(bd("alice"), "listas/L1/miembros/alice/foto"), "https://lh3.googleusercontent.com/a/y"), "la dueña también");
+  await assertFails(set(ref(bd("bob"), "listas/L1/miembros/bob/rol"), "dueno"), "no se asciende");
+  await assertFails(set(ref(bd("alice"), "listas/L1/miembros/alice/rol"), "editor"), "ni la dueña se degrada");
+  await assertFails(set(ref(bd("zoe"), "listas/L1/miembros/bob/foto"), "https://x"), "una desactivada no escribe");
+  await assertFails(set(ref(bd("carol"), "listas/L1/miembros/bob/foto"), "https://x"), "un ajeno tampoco");
+  await assertFails(set(ref(bd("bob"), "listas/L1/miembros/alice/foto"), "https://x"), "un editor no cambia la foto de otro");
+  await assertFails(set(ref(bd("bob"), "listas/L1/miembros/bob/foto"), "x".repeat(2001)), "foto de más de 2000");
+});

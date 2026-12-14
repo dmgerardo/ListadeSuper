@@ -25,8 +25,20 @@ function _iniciales(nombre) {
 
 function _avatar(m, clase) {
   return m && m.foto
-    ? '<img class="avatar ' + (clase || "") + '" src="' + esc(urlSegura(m.foto)) + '" alt="" referrerpolicy="no-referrer">'
+    ? '<img class="avatar ' + (clase || "") + '" src="' + esc(urlSegura(m.foto)) + '" alt="" referrerpolicy="no-referrer" data-iniciales="' + esc(_iniciales(m.nombre)) + '">'
     : '<span class="avatar ' + (clase || "") + '" aria-hidden="true">' + esc(_iniciales(m && m.nombre)) + "</span>";
+}
+
+// Si una foto no carga (Google limita o rechaza la petición, red caída), se cambia por las iniciales.
+// "error" no burbujea: se escucha en fase de captura en el contenedor.
+function _alFallarFoto(ev) {
+  var img = ev.target;
+  if (!img || img.tagName !== "IMG" || !img.classList.contains("avatar")) return;
+  var sustituto = document.createElement("span");
+  sustituto.className = img.className;
+  sustituto.setAttribute("aria-hidden", "true");
+  sustituto.textContent = img.getAttribute("data-iniciales") || "?";
+  img.replaceWith(sustituto);
 }
 
 // montarMiembrosLista(fila, listaId, usuario, obtenerInfo) → { limpiar, nombreDe(uid), presentes() }
@@ -114,7 +126,7 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
       return pa - pb || compararPorNombre({ nombre: (miembros[a] || {}).nombre || a, id: a }, { nombre: (miembros[b] || {}).nombre || b, id: b });
     });
     zona.innerHTML = uids.map(function (uid) {
-      var m = miembros[uid] || {};
+      var m = Object.assign({}, miembros[uid], !(miembros[uid] || {}).foto && presencia[uid] && presencia[uid].foto ? { foto: presencia[uid].foto } : {});
       var nombre = (m.nombre || m.email || "Miembro") + (uid === usuario.uid ? " (tú)" : "");
       return (
         '<li class="fila-usuario">' +
@@ -243,6 +255,7 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
       function () { modal = null; }
     );
     pintarHoja();
+    modal.elemento.addEventListener("error", _alFallarFoto, true);
     modal.elemento.addEventListener("click", alTocarHoja);
     modal.elemento.addEventListener("input", function (ev) {
       if (ev.target.closest("[data-buscar-usuario]")) pintarResultados();
@@ -332,9 +345,24 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
     if (ev.target.closest("[data-abrir-miembros]")) abrirHoja();
   }
   fila.addEventListener("click", alTocarFila);
+  fila.addEventListener("error", _alFallarFoto, true);
+
+  // La foto de Google se guarda en MI nodo de miembro (antes solo se veía mientras yo estuviera
+  // conectado): así todos ven mi foto siempre. Una sola vez por visita; si falla, no se reintenta.
+  var fotoSincronizada = false;
+  function sincronizarMiFoto() {
+    var yo = miembros[usuario.uid];
+    var foto = usuario.photoURL || "";
+    if (fotoSincronizada || !yo || !foto || foto.length > 2000 || yo.foto === foto) return;
+    fotoSincronizada = true;
+    var c = {};
+    c[base + "/miembros/" + usuario.uid + "/foto"] = foto;
+    actualizarMultiple(c).catch(function (e) { console.error("foto de miembro", e); });
+  }
 
   var detenerMiembros = escuchar(refNodo(base + "/miembros"), function (v) {
     miembros = v || {};
+    sincronizarMiFoto();
     pintarFila();
   });
   var detenerPresencia = escuchar(refNodo(base + "/presencia"), function (v) {
@@ -354,6 +382,7 @@ function montarMiembrosLista(fila, listaId, usuario, obtenerInfo) {
       refPresencia.onDisconnect().cancel().catch(function () {});
       refPresencia.remove().catch(function () {});
       fila.removeEventListener("click", alTocarFila);
+      fila.removeEventListener("error", _alFallarFoto, true);
       if (modal) modal.cerrar("programatico");
     }
   };
